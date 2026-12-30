@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>JATIN — Open World Racing</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;font-family:Arial,sans-serif;color:#fff}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 5px #000}
+.pill{background:#07131dcc;border:1px solid #ffffff38;border-radius:12px;padding:8px 12px;backdrop-filter:blur(7px);font-weight:700}
+#top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+#stats{display:flex;gap:7px;flex-wrap:wrap}
+#mission{position:absolute;top:70px;left:10px;max-width:270px;font-size:13px;line-height:1.45}
+#message{position:absolute;top:42%;width:100%;text-align:center;font-size:clamp(22px,4vw,42px);font-weight:900;letter-spacing:1px}
+#controls{position:absolute;bottom:14px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:end}
+.pad{display:flex;gap:9px;pointer-events:auto}
+.ctrl{width:66px;height:66px;border-radius:18px;background:#0a172dcc;border:2px solid #ffffff55;color:#fff;font-size:22px;font-weight:900;touch-action:none}
+.ctrl:active{background:#00a8ff99}.pedals{display:flex;gap:9px}.pedals .ctrl{height:78px;width:76px}
+#menu{position:fixed;inset:0;background:linear-gradient(#07131dcc,#07131df0);display:flex;align-items:center;justify-content:center;padding:18px}
+.panel{width:min(560px,96vw);max-height:92vh;overflow:auto;background:#101d2b;border:1px solid #ffffff30;border-radius:20px;padding:22px;box-shadow:0 18px 60px #0009}
+h1{margin:0 0 6px;font-size:clamp(26px,5vw,42px)}.sub{color:#b9c8d8;margin-bottom:16px}
+button.action{background:#f3a712;color:#151515;border:0;border-radius:12px;padding:13px 18px;font-weight:900;font-size:16px;margin:5px 5px 5px 0}
+.small{font-size:12px;color:#b9c8d8;line-height:1.5}
+#garage{display:none;margin-top:12px;padding:12px;background:#0b1521;border-radius:12px}
+@media(orientation:portrait){#rotate{display:flex}}#rotate{display:none;position:fixed;inset:0;background:#08121df2;z-index:20;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:22px;font-weight:800}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body><div id="game"></div><div id="rotate">📱 फोन को Landscape (आड़ा) घुमाएँ<br><small>JATIN OPEN WORLD RACING</small></div>
+<div id="hud">
+ <div id="top"><div id="stats"><div class="pill" id="speed">0 km/h</div><div class="pill" id="cash">₹ 0</div><div class="pill" id="level">STAGE 1</div></div><div class="pill" id="gear">D</div></div>
+ <div id="mission" class="pill">MISSION 1 · CITY ESCAPE<br>नीले चेकपॉइंट तक पहुँचो।</div>
+ <div id="message"></div>
+ <div id="controls"><div class="pad"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div><div class="pedals"><button class="ctrl" id="brake">BRAKE</button><button class="ctrl" id="gas">GAS</button></div></div>
+</div>
+<div id="menu"><div class="panel">
+ <h1>JATIN: OPEN WORLD</h1><div class="sub">3D STREET & MOUNTAIN RACING · PLAYABLE PROTOTYPE</div>
+ <p>खुला शहर, पहाड़ी रास्ते, तेज हेयरपिन मोड़, लंबे टनल और आगे छिपे हुए ब्लाइंड टर्न। गोल रेस ट्रैक नहीं — एक लंबा point-to-point रोड रूट।</p>
+ <button class="action" id="start">START DRIVING</button><button class="action" id="garageBtn">GARAGE / UPGRADES</button>
+ <div id="garage"><b>GARAGE</b><p id="carInfo">Jatin's red muscle coupe · Stage 1</p><button class="action" id="upgrade">ENGINE UPGRADE · ₹500</button><p class="small">हर मिशन पूरा करने पर पैसे और अगला स्टेज अनलॉक होगा।</p></div>
+ <p class="small">Controls: ◀ ▶ steering · GAS · BRAKE. यह एक शुरुआती वेब प्रोटोटाइप है; इसमें अभी पूर्ण AAA ग्राफिक्स, ऑनलाइन 8-player multiplayer या final car-licensing assets शामिल नहीं हैं। 3D scene के लिए इंटरनेट कनेक्शन जरूरी है।</p>
+ </div></div>
+<script type="module">
+import * as THREE from 'three';
+const mount=document.querySelector('#game');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x8bb7d6); scene.fog=new THREE.Fog(0x8bb7d6,100,620);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,1200);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9efff,0x52613d,2.0));
+const sun=new THREE.DirectionalLight(0xffedce,3.1);sun.position.set(-90,150,70);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-180;sun.shadow.camera.right=180;sun.shadow.camera.top=180;sun.shadow.camera.bottom=-180;scene.add(sun);
+const mat=(c,r=.75,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const asphalt=mat(0x242b31,.94), grass=mat(0x426344), rock=mat(0x647078), white=mat(0xf0eee2), yellow=mat(0xf4c342), glass=new THREE.MeshPhysicalMaterial({color:0x173447,roughness:.18,metalness:.35,transparent:true,opacity:.76}), red=mat(0xc71924,.25,.72), rubber=mat(0x101215,.95), rim=mat(0x8d9ba4,.28,.85);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(1400,1400),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.25;ground.receiveShadow=true;scene.add(ground);
+function box(parent,w,h,d,material,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function makeCar(color=red){
+ const g=new THREE.Group(), paint=color;
+ // sculpted muscle-car silhouette: low chassis, tapered hood/cabin, wheel arches and details
+ const lower=box(g,2.05,.48,4.35,paint,0,.72,0);lower.scale.set(1,1,1);
+ const hood=box(g,1.92,.24,1.45,paint,0,1.02,-1.34);hood.rotation.x=-.025;
+ const trunk=box(g,1.9,.22,.9,paint,0,1.0,1.62);
+ const cabin=box(g,1.62,.68,1.92,paint,0,1.32,.05);cabin.scale.set(1,.92,1);
+ const wind=box(g,1.48,.52,.055,glass,0,1.37,-.91);wind.rotation.x=-.26;
+ const rearGlass=box(g,1.46,.48,.055,glass,0,1.36,1.04);rearGlass.rotation.x=.28;
+ box(g,1.64,.08,.12,mat(0x080b0e),0,1.72,.98);
+ box(g,1.98,.13,.18,mat(0x14181b),0,.63,-2.13);
+ for(const x of [-1,1]){
+  for(const z of [-1.42,1.42]){
+   const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.28,28),rubber);wheel.rotation.z=Math.PI/2;wheel.position.set(x*1.02,.55,z);wheel.castShadow=true;g.add(wheel);
+   const hub=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.30,20),rim);hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);g.add(hub);
+   for(let k=0;k<5;k++){const spoke=box(g,.045,.32,.045,mat(0x252c31),x*1.18,.55,z);spoke.rotation.x=k*Math.PI/5;}
+  }
+  box(g,.08,.16,.28,mat(0xf7f2d1),x*.78,.91,-2.19);
+  box(g,.08,.13,.28,mat(0xd91b22),x*.78,.91,2.18);
+  box(g,.07,.1,2.65,mat(0x22282c),x*1.02,.77,0);
+ }
+ // grille, hood vents, mirrors, exhausts, spoiler
+ box(g,1.05,.24,.06,mat(0x080b0d),0,.77,-2.2);
+ for(let i=-2;i<=2;i++)box(g,.08,.04,.45,mat(0x16191b),i*.24,1.16,-1.32);
+ for(const x of [-.65,.65]){box(g,.12,.1,.28,paint,x*1.6,1.28,-.3);box(g,.16,.1,.2,glass,x*1.6,1.34,-.3);const ex=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.18,12),rim);ex.rotation.x=Math.PI/2;ex.position.set(x*.65,.48,2.22);g.add(ex)}
+ box(g,1.9,.08,.35,mat(0x171b20),0,1.37,1.94);
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});return g;
+}
+const player=makeCar();scene.add(player);player.position.set(0,0,0);
+const rivals=[];const colors=[0x1c5bd6,0xf2f0e7,0x16191e,0x12a47b,0xe7a51b,0x7137a8,0xdddddd];
+for(let i=0;i<7;i++){const c=makeCar(mat(colors[i],.25,.6));scene.add(c);c.position.set((i%2?1:-1)*(5+i*.5),0,-12-i*8);rivals.push(c)}
+// long non-circular route with sweeping bends, sharp hairpins, hidden turns and tunnel sections
+const pts=[
+ new THREE.Vector3(0,0,0),new THREE.Vector3(0,0,-65),new THREE.Vector3(24,0,-120),new THREE.Vector3(78,0,-160),
+ new THREE.Vector3(118,0,-225),new THREE.Vector3(110,0,-300),new THREE.Vector3(52,0,-345),
+ new THREE.Vector3(-10,0,-330),new THREE.Vector3(-62,0,-375),new THREE.Vector3(-82,0,-455),
+ new THREE.Vector3(-35,0,-530),new THREE.Vector3(45,0,-560),new THREE.Vector3(95,0,-625),
+ new THREE.Vector3(82,0,-700),new THREE.Vector3(12,0,-750),new THREE.Vector3(-55,0,-820),
+ new THREE.Vector3(-35,0,-900),new THREE.Vector3(38,0,-960),new THREE.Vector3(110,0,-1030)
+];
+const curve=new THREE.CatmullRomCurve3(pts);const samples=curve.getPoints(650);
+const verts=[],inds=[],uv=[];
+for(let i=0;i<samples.length;i++){const p=samples[i],t=curve.getTangentAt(i/(samples.length-1));const side=new THREE.Vector3(-t.z,0,t.x).normalize();for(const s of [-1,1]){const q=p.clone().addScaledVector(side,s*7.2);verts.push(q.x,.02,q.z);uv.push(0,i/10)}}
+for(let i=0;i<samples.length-1;i++){let a=i*2;inds.push(a,a+1,a+2,a+1,a+3,a+2)}
+const roadGeo=new THREE.BufferGeometry();roadGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));roadGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));roadGeo.setIndex(inds);roadGeo.computeVertexNormals();
+const road=new THREE.Mesh(roadGeo,asphalt);road.receiveShadow=true;scene.add(road);
+function lineAlong(offset,y,material){const arr=[];for(let i=0;i<samples.length;i++){const p=samples[i],t=curve.getTangentAt(i/(samples.length-1)),side=new THREE.Vector3(-t.z,0,t.x).normalize();arr.push(p.clone().addScaledVector(side,offset).add(new THREE.Vector3(0,y,0)))}const geo=new THREE.BufferGeometry().setFromPoints(arr);const mesh=new THREE.Line(geo,new THREE.LineBasicMaterial({color:material}));scene.add(mesh)}
+lineAlong(-6.7,.06,0xf3d36a);lineAlong(6.7,.06,0xf3d36a);
+for(let i=0;i<samples.length-1;i+=12){const p=samples[i],t=curve.getTangentAt(i/(samples.length-1)),side=new THREE.Vector3(-t.z,0,t.x).normalize();const dash=box(scene,.12,.025,3.2,white,p.x,.06,p.z);dash.rotation.y=Math.atan2(-t.x,-t.z)}
+// roadside trees, rocks and distant city blocks
+for(let i=0;i<260;i++){const idx=8+Math.floor(Math.random()*(samples.length-10)),p=samples[idx],t=curve.getTangentAt(idx/(samples.length-1)),side=new THREE.Vector3(-t.z,0,t.x).normalize(),sgn=Math.random()<.5?-1:1,q=p.clone().addScaledVector(side,sgn*(18+Math.random()*65));
+ if(i<55){const h=8+Math.random()*22;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.45,.7,h*.35,7),mat(0x59452e));trunk.position.set(q.x,h*.17,q.z);scene.add(trunk);const crown=new THREE.Mesh(new THREE.ConeGeometry(4+Math.random()*3,h*.7,7),mat(i%3?0x245638:0x315f3d));crown.position.set(q.x,h*.68,q.z);crown.castShadow=true;scene.add(crown)}
+ else if(i<95){const b=new THREE.Mesh(new THREE.DodecahedronGeometry(4+Math.random()*9,0),rock);b.position.set(q.x,2,q.z);b.scale.y=.6;b.castShadow=true;scene.add(b)}
+ else {const w=7+Math.random()*13,h=12+Math.random()*55,d=8+Math.random()*15;const building=box(scene,w,h,d,mat([0x7e8990,0x536574,0x9a8f83][i%3]),q.x,h/2,q.z);for(let y=4;y<h-3;y+=5)for(let x=-w/2+2;x<w/2-1;x+=4)box(building,1.1,1.4,.04,mat(0x8ab5c8),x,y,d/2+.03)}
+}
+// Tunnel at mountain pass: walls, repeated arch ribs, warm lights
+function tunnelAt(index,len=48){const p=samples[index],t=curve.getTangentAt(index/(samples.length-1)),angle=Math.atan2(-t.x,-t.z),group=new THREE.Group();group.position.copy(p);group.rotation.y=angle;
+ box(group,15,8,len,mat(0x343d45),0,3.8,0);
+ for(let z=-len/2;z<=len/2;z+=5){const arch=new THREE.Mesh(new THREE.TorusGeometry(6.8,.32,8,24,Math.PI),mat(0x68747c));arch.rotation.z=Math.PI;arch.position.set(0,3.6,z);group.add(arch);const lamp=new THREE.PointLight(0xffc77a,1.4,18);lamp.position.set(0,6.2,z);group.add(lamp)}
+ box(group,1,.18,len,mat(0xe8c46c),-6.9,.12,0);box(group,1,.18,len,mat(0xe8c46c),6.9,.12,0);scene.add(group)}
+tunnelAt(260,55);tunnelAt(480,68);
+const checkpoints=[samples[100],samples[210],samples[330],samples[440],samples[560],samples[640]];
+const rings=[];for(let i=0;i<checkpoints.length;i++){const p=checkpoints[i],ring=new THREE.Mesh(new THREE.TorusGeometry(5,.25,10,36),new THREE.MeshBasicMaterial({color:0x25d8ff}));ring.position.set(p.x,5,p.z);ring.rotation.x=Math.PI/2;scene.add(ring);rings.push(ring)}
+let pos=0,speed=0,steer=0,cash=0,stage=1,cp=0,started=false,won=false;const keys={left:false,right:false,gas:false,brake:false};let last=performance.now();
+function bind(id,key){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;el.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>keys[key]=false))}
+bind('left','left');bind('right','right');bind('gas','gas');bind('brake','brake');
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;if(e.key==='ArrowRight'||e.key==='d')keys.right=true;if(e.key==='ArrowUp'||e.key==='w')keys.gas=true;if(e.key==='ArrowDown'||e.key==='s')keys.brake=true});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;if(e.key==='ArrowRight'||e.key==='d')keys.right=false;if(e.key==='ArrowUp'||e.key==='w')keys.gas=false;if(e.key==='ArrowDown'||e.key==='s')keys.brake=false});
+document.querySelector('#start').onclick=()=>{started=true;document.querySelector('#menu').style.display='none';document.querySelector('#message').textContent='GO!';setTimeout(()=>document.querySelector('#message').textContent='',1200)};
+document.querySelector('#garageBtn').onclick=()=>{const g=document.querySelector('#garage');g.style.display=g.style.display==='block'?'none':'block'};
+document.querySelector('#upgrade').onclick=()=>{if(cash>=500){cash-=500;stage++;document.querySelector('#level').textContent='STAGE '+stage;document.querySelector('#carInfo').textContent='Engine upgraded · Stage '+stage;document.querySelector('#cash').textContent='₹ '+cash}else document.querySelector('#carInfo').textContent='अभी ₹500 और कमाओ!'};
+function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;
+ if(started&&!won){if(keys.gas)speed=Math.min(speed+35*dt,stage*45+90);else speed=Math.max(0,speed-12*dt);if(keys.brake)speed=Math.max(0,speed-75*dt);
+  steer+=( (keys.left?1:0)-(keys.right?1:0))*dt*1.9;steer*=.93;
+  pos+=speed*dt*.18;pos=Math.min(pos,samples.length-3);
+  const idx=Math.floor(pos),f=pos-idx,p=samples[idx].clone().lerp(samples[idx+1],f),t=curve.getTangentAt(Math.min(.999,pos/(samples.length-1)));
+  const side=new THREE.Vector3(-t.z,0,t.x).normalize();p.addScaledVector(side,steer*2.8);
+  player.position.set(p.x,.05,p.z);player.rotation.y=Math.atan2(-t.x,-t.z)+steer*.28;
+  for(let i=0;i<rivals.length;i++){const rp=samples[Math.min(samples.length-2,Math.floor(pos+i*9+20))];rivals[i].position.set(rp.x+(i%2?3.5:-3.5),.05,rp.z);rivals[i].rotation.y=Math.atan2(-t.x,-t.z)}
+  const target=player.position.clone().add(new THREE.Vector3(0,5,0)).add(new THREE.Vector3(-t.x*13,7,t.z*13));camera.position.lerp(target,.09);camera.lookAt(player.position.x,1.3,player.position.z);
+  const next=checkpoints[cp];if(next&&player.position.distanceTo(next)<14){rings[cp].material.color.set(0x52ff78);cp++;cash+=150;document.querySelector('#cash').textContent='₹ '+cash;document.querySelector('#mission').innerHTML='MISSION '+(cp+1)+' · CHECKPOINT<br>अगले नीले चेकपॉइंट तक पहुँचो।';if(cp>=checkpoints.length){won=true;cash+=1000;stage++;document.querySelector('#cash').textContent='₹ '+cash;document.querySelector('#level').textContent='STAGE '+stage;document.querySelector('#message').textContent='MISSION COMPLETE! +₹1000';document.querySelector('#mission').textContent='अगला स्टेज अनलॉक हो गया! Garage में upgrade करो.';setTimeout(()=>document.querySelector('#message').textContent='',3000)}}
+  document.querySelector('#speed').textContent=Math.round(speed)+' km/h';
+ }else if(!started){camera.position.set(0,12,28);camera.lookAt(0,0,-25)}
+ renderer.render(scene,camera)}
+camera.position.set(0,12,28);requestAnimationFrame(frame);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
